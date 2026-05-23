@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Diffusion
+checkpoints/
+models/
+outputs/
+generated_audio/
+generated_images/
+datasets/
+cache/
+
+# HuggingFace
+.cache/
+huggingface/
+
+# Audio
+*.wav
+*.mp3
+
+# Models
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.safetensors
+
+# System
+.DS_Store
+Thumbs.db

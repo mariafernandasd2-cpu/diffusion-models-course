@@ -1,0 +1,853 @@
+# UNIT 3 — STABLE DIFFUSION
+
+---
+
+# Objetivo general de la unidad
+
+La Unidad 3 se enfocó en entender cómo funciona realmente Stable Diffusion y cómo extenderlo mediante:
+- conditioning,
+- inpainting,
+- ControlNet,
+- entrenamiento,
+- y fine-tuning.
+
+Mientras las unidades anteriores estaban centradas en:
+- fundamentos diffusion,
+- schedulers,
+- guidance,
+- pipelines básicos,
+
+esta unidad introdujo:
+- arquitecturas modernas,
+- latent diffusion,
+- conditioning multimodal,
+- y entrenamiento práctico.
+
+---
+
+# Idea central de toda la unidad
+
+Stable Diffusion NO es:
+- un solo modelo,
+- ni un generador directo de imágenes.
+
+Es un sistema compuesto por:
+- CLIP,
+- VAE,
+- UNet,
+- scheduler,
+- conditioning,
+- y denoising iterativo.
+
+---
+
+# Arquitectura general Stable Diffusion
+
+```text
+Prompt
+↓
+Tokenizer
+↓
+CLIP Text Encoder
+↓
+Embeddings
+
+Ruido Latente
+↓
+UNet + Scheduler
+↓
+Latents Denoised
+↓
+VAE Decoder
+↓
+Imagen Final
+```
+
+---
+
+# Diferencia clave respecto a DDPM clásico
+
+## DDPM clásico
+
+Trabaja:
+- directamente sobre pixeles.
+
+---
+
+## Stable Diffusion
+
+Trabaja:
+- en espacio latente comprimido.
+
+---
+
+# Ventajas del espacio latente
+
+Reduce:
+- VRAM,
+- tiempo de entrenamiento,
+- costo computacional.
+
+Esto hace posible:
+- entrenar modelos grandes,
+- generar imágenes de alta resolución,
+- ejecutar inference relativamente rápido.
+
+---
+
+# 1. INTRODUCTION TO STABLE DIFFUSION
+
+Archivo:
+`01_intro_stable_diffusion.ipynb`
+
+---
+
+# Qué aprendí
+
+Aprendí cómo está compuesto realmente Stable Diffusion.
+
+Antes veía:
+
+```python
+pipe(prompt)
+```
+
+como una caja negra.
+
+Ahora entendí que internamente ocurren:
+- tokenización,
+- embeddings CLIP,
+- generación de latents,
+- denoising iterativo,
+- decoding VAE,
+- y safety checking.
+
+---
+
+# Componentes importantes
+
+## Tokenizer
+
+Convierte:
+- texto,
+- en tokens numéricos.
+
+---
+
+## CLIP Text Encoder
+
+Transforma:
+- tokens,
+- en embeddings semánticos.
+
+El modelo NO entiende texto directamente.
+
+Trabaja con:
+- vectores matemáticos.
+
+---
+
+## UNet
+
+Recibe:
+- latents ruidosos,
+- timestep,
+- embeddings del prompt.
+
+Y predice:
+- el ruido presente.
+
+---
+
+# Concepto crítico
+
+El UNet NO genera imágenes directamente.
+
+Hace:
+
+```text
+latents ruidosos
+→ predecir ruido
+```
+
+repetidamente.
+
+---
+
+## Scheduler
+
+Controla:
+- timesteps,
+- denoising,
+- velocidad,
+- estabilidad.
+
+---
+
+## VAE
+
+Convierte:
+- imágenes ↔ latents.
+
+---
+
+# Qué observé
+
+## Guidance Scale
+
+Controla cuánto:
+- el modelo obedece el prompt.
+
+---
+
+## Guidance bajo
+
+- más creatividad,
+- más diversidad,
+- menos alineación textual.
+
+---
+
+## Guidance alto
+
+- más fidelidad textual,
+- posibles artefactos,
+- menor diversidad.
+
+---
+
+## Inference Steps
+
+Pocos steps:
+- rápido,
+- menos detalle.
+
+Muchos steps:
+- mejor refinamiento,
+- mucho más lento.
+
+---
+
+# Idea más importante
+
+Stable Diffusion NO “dibuja”.
+
+Hace:
+
+```text
+ruido latente
+→ remover ruido progresivamente
+→ condicionado por embeddings de texto
+```
+
+---
+
+# 2. INPAINTING
+
+Archivo:
+`02_inpainting.ipynb`
+
+---
+
+# Qué aprendí
+
+Aprendí cómo diffusion puede:
+- reconstruir regiones específicas,
+- preservando el resto de la imagen.
+
+---
+
+# Idea principal
+
+Inpainting funciona así:
+
+```text
+imagen
++ máscara
++ prompt
+→ reconstrucción parcial condicionada
+```
+
+---
+
+# Qué hace la máscara
+
+## Blanco
+
+Región editable.
+
+---
+
+## Negro
+
+Región preservada.
+
+---
+
+# Concepto importante
+
+Inpainting NO es:
+- copiar pixeles,
+- edición clásica.
+
+Es:
+
+```text
+denoising condicionado localmente
+```
+
+---
+
+# Qué observé
+
+El modelo:
+- mantiene iluminación,
+- perspectiva,
+- coherencia visual,
+- composición global.
+
+Mientras:
+- reemplaza contenido local.
+
+---
+
+# Qué ocurre internamente
+
+## 1.
+
+Imagen → latents VAE.
+
+---
+
+## 2.
+
+La región enmascarada:
+- recibe ruido.
+
+---
+
+## 3.
+
+UNet reconstruye:
+- condicionado por prompt,
+- y contexto visual.
+
+---
+
+# Lo más importante
+
+El modelo NO genera toda la imagen.
+
+Solo:
+- reconstruye regiones específicas.
+
+---
+
+# Conexión importante
+
+Esto conecta con:
+- Photoshop Generative Fill,
+- AI photo editing,
+- restoration,
+- object replacement.
+
+---
+
+# 3. CONTROLNET
+
+Archivo:
+`03_controlnet.ipynb`
+
+---
+
+# Qué aprendí
+
+Aprendí cómo controlar generación usando:
+- estructura visual,
+- geometría,
+- contornos.
+
+---
+
+# Idea principal
+
+Stable Diffusion normal:
+
+```text
+prompt → imagen
+```
+
+---
+
+# ControlNet
+
+```text
+prompt
++ estructura visual
+→ imagen controlada
+```
+
+---
+
+# Qué usamos
+
+Usamos:
+- Canny Edge Detection.
+
+Esto genera:
+- contornos,
+- geometría básica,
+- estructura espacial.
+
+---
+
+# Qué observé
+
+La imagen final:
+- sigue la estructura del edge map,
+- conserva composición,
+- pero cambia:
+  - estilo,
+  - iluminación,
+  - texturas,
+  - contenido semántico.
+
+---
+
+# Idea IMPORTANTÍSIMA
+
+ControlNet separa:
+
+## estructura
+
+de
+
+## apariencia.
+
+---
+
+# Qué ocurre internamente
+
+ControlNet agrega:
+- ramas adicionales entrenadas,
+- que condicionan espacialmente el UNet.
+
+---
+
+# Arquitectura conceptual
+
+```text
+Prompt
+↓
+CLIP embeddings
+
+Imagen estructural
+↓
+ControlNet
+
+Latents
+↓
+UNet condicionado
+
+Scheduler
+↓
+Denoising
+
+VAE
+↓
+Imagen final
+```
+
+---
+
+# Qué aprendí realmente
+
+Diffusion puede condicionarse usando:
+- bordes,
+- poses,
+- profundidad,
+- sketches,
+- mapas estructurales.
+
+NO solo texto.
+
+---
+
+# Conexión importante
+
+Esto conecta con:
+- pose transfer,
+- AI animation,
+- sketch-to-image,
+- character consistency,
+- scene control.
+
+---
+
+# 4. TRAINING
+
+Archivo:
+`04_training.ipynb`
+
+---
+
+# Qué aprendí
+
+Aprendí cómo se entrena realmente un diffusion model.
+
+---
+
+# Idea más importante
+
+El modelo NO aprende:
+- imágenes directamente.
+
+Aprende:
+
+```text
+imagen ruidosa + timestep
+→ predecir ruido
+```
+
+---
+
+# Flujo completo de entrenamiento
+
+## 1.
+
+Tomar imagen limpia.
+
+---
+
+## 2.
+
+Agregar ruido usando scheduler.
+
+---
+
+## 3.
+
+Seleccionar timestep aleatorio.
+
+---
+
+## 4.
+
+UNet predice ruido.
+
+---
+
+## 5.
+
+Calcular pérdida MSE.
+
+---
+
+# Ecuación más importante
+
+:contentReference[oaicite:0]{index=0}
+
+---
+
+# Interpretación
+
+La loss compara:
+- ruido real,
+- vs ruido predicho.
+
+---
+
+# Qué observé
+
+Con:
+- pocas épocas,
+- dataset pequeño,
+- entrenamiento corto,
+
+las imágenes:
+- son borrosas,
+- poco coherentes,
+- parcialmente abstractas.
+
+---
+
+# Lo importante
+
+Eso NO significa que diffusion falle.
+
+Significa que diffusion necesita:
+- muchísimo entrenamiento,
+- datasets enormes,
+- gran capacidad computacional.
+
+---
+
+# Qué aprendí técnicamente
+
+## Scheduler
+
+Agrega ruido.
+
+---
+
+## UNet
+
+Predice ruido.
+
+---
+
+## MSE Loss
+
+Entrena predicción de ruido.
+
+---
+
+## Timesteps
+
+Definen cuánto ruido existe.
+
+---
+
+# Conexión conceptual
+
+```text
+Imagen limpia
+↓
+Agregar ruido
+↓
+Imagen ruidosa
+↓
+UNet predice ruido
+↓
+Comparar con ruido real
+↓
+Actualizar pesos
+```
+
+---
+
+# 5. FINETUNING
+
+Archivo:
+`05_finetuning.ipynb`
+
+---
+
+# Qué aprendí
+
+Aprendí cómo adaptar un modelo diffusion preentrenado.
+
+---
+
+# Diferencia crítica
+
+## Training from scratch
+
+Aprender TODO desde cero.
+
+---
+
+## Fine-tuning
+
+Modificar:
+- conocimiento existente,
+- distribución visual,
+- dominio específico.
+
+---
+
+# Idea importante
+
+El modelo YA sabe:
+- composición,
+- iluminación,
+- texturas,
+- generación visual.
+
+Fine-tuning:
+- solo ajusta comportamiento.
+
+---
+
+# Qué observé
+
+La loss:
+- baja más rápido,
+- porque el modelo ya tiene conocimiento previo.
+
+---
+
+# Learning rate
+
+Fine-tuning usa:
+- learning rates pequeños.
+
+Porque:
+- learning rates altos destruyen conocimiento previo.
+
+---
+
+# Qué ocurre realmente
+
+Aunque el loop parece igual al training:
+- el significado cambia.
+
+---
+
+# Training
+
+```text
+aprender generación
+```
+
+---
+
+# Fine-tuning
+
+```text
+adaptar generación existente
+```
+
+---
+
+# Lo más importante
+
+Stable Diffusion moderno depende muchísimo de:
+- fine-tuning,
+- LoRA,
+- DreamBooth,
+- textual inversion,
+- style tuning.
+
+---
+
+# Diferencia importante
+
+Fine-tuning real:
+- NO suele actualizar todo el modelo,
+- frecuentemente congela capas,
+- usa técnicas de ahorro VRAM,
+- y entrenamiento parcial attention-based.
+
+---
+
+# Conexión general de toda la unidad
+
+La Unidad 3 mostró cómo Stable Diffusion:
+- genera imágenes,
+- usa conditioning textual,
+- puede editar imágenes,
+- puede controlarse estructuralmente,
+- y puede entrenarse/adaptarse.
+
+---
+
+# Relación entre notebooks
+
+## Intro Stable Diffusion
+
+Mostró:
+- arquitectura general.
+
+---
+
+## Inpainting
+
+Mostró:
+- edición localizada.
+
+---
+
+## ControlNet
+
+Mostró:
+- conditioning estructural.
+
+---
+
+## Training
+
+Mostró:
+- cómo aprende diffusion.
+
+---
+
+## Fine-tuning
+
+Mostró:
+- cómo adaptar modelos preentrenados.
+
+---
+
+# Idea más importante de toda la unidad
+
+Stable Diffusion NO es:
+- “un generador de imágenes”.
+
+Es un framework generativo condicionado y modular donde:
+- distintos embeddings,
+- estructuras,
+- señales visuales,
+- y procesos de denoising,
+
+interactúan para producir imágenes coherentes.
+
+---
+
+# Qué debo poder explicar en la sustentación
+
+## CLIP
+- embeddings semánticos,
+- conditioning textual.
+
+---
+
+## VAE
+- espacio latente,
+- compresión.
+
+---
+
+## UNet
+- predicción de ruido.
+
+---
+
+## Scheduler
+- timesteps,
+- denoising.
+
+---
+
+## Inpainting
+- reconstrucción localizada.
+
+---
+
+## ControlNet
+- conditioning estructural.
+
+---
+
+## Training
+- predicción de ruido,
+- MSE loss.
+
+---
+
+## Fine-tuning
+- adaptación de modelos preentrenados.
+
+---
+
+# Conclusión general
+
+La Unidad 3 transformó la visión de diffusion de:
+- “modelo que genera imágenes”,
+
+a:
+- un sistema modular,
+- condicionado,
+- entrenable,
+- controlable,
+- y adaptable mediante múltiples tipos de señales y objetivos matemáticos.
